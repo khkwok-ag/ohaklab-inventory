@@ -1,5 +1,5 @@
 # Stage 1: Build
-FROM rust:1.83-bookworm AS builder
+FROM rust:1-bookworm AS builder
 WORKDIR /app
 COPY Cargo.toml ./
 # 先快取依賴（若正式專案建議連 Cargo.lock 一併 COPY）
