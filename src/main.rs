@@ -1,7 +1,7 @@
 use axum::{
     extract::{Path, State},
     http::StatusCode,
-    response::IntoResponse,
+    response::{Html, IntoResponse},
     routing::{get, post},
     Json, Router,
 };
@@ -113,6 +113,7 @@ async fn main() {
     let state = AppState { pool };
 
     let app = Router::new()
+        .route("/", get(|| async { Html(include_str!("index.html")) }))
         .route("/healthz", get(|| async { "ok" }))
         .route("/api/equipment", get(list_equipment).post(create_equipment))
         .route("/api/equipment/{id}", get(get_equipment).delete(delete_equipment))

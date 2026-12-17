@@ -19,7 +19,7 @@ spec:
     spec:
       containers:
         - name: app
-          image: ghcr.io/khkwok-ag/ohaklab-inventory:0.1.0
+          image: ghcr.io/khkwok-ag/ohaklab-inventory:0.1.1
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000

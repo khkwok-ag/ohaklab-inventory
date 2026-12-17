@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OhakLab Inventory</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --yellow: #eab308;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px;
+    }
+    .container { max-width: 1120px; margin: 0 auto; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    h1 { margin: 0; font-size: 1.5rem; }
+    .sub { color: var(--muted); font-size: 0.9rem; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+      margin-bottom: 20px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+    }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
+    input, select {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #0b1220;
+      color: var(--text);
+      font-size: 0.9rem;
+    }
+    button {
+      padding: 9px 16px;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+    .btn-primary { background: var(--accent); color: #0f172a; }
+    .btn-danger { background: rgba(239,68,68,0.18); color: #fca5a5; border: 1px solid rgba(239,68,68,0.4); padding: 5px 10px; font-size: 0.8rem; }
+    .toolbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+    .toolbar input { max-width: 280px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .b-active { background: rgba(34,197,94,0.18); color: #86efac; }
+    .b-expiring_soon { background: rgba(234,179,8,0.2); color: #fde047; }
+    .b-expired { background: rgba(239,68,68,0.2); color: #fca5a5; }
+    .b-unknown, .b-invalid_date { background: rgba(148,163,184,0.2); color: #cbd5e1; }
+    .empty { text-align: center; color: var(--muted); padding: 28px 0; }
+    .msg { margin-top: 10px; font-size: 0.85rem; color: #fca5a5; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>OhakLab Inventory</h1>
+        <div class="sub">Hardware &amp; Equipment Warranty Tracker</div>
+      </div>
+      <div class="sub" id="summary">Loading...</div>
+    </header>
+
+    <div class="card">
+      <form id="addForm">
+        <div class="grid">
+          <div><label>Name *</label><input name="name" required placeholder="e.g. Proxmox Node 1" /></div>
+          <div><label>Category *</label><input name="category" required placeholder="server / network / storage" /></div>
+          <div><label>Brand</label><input name="brand" placeholder="Minisforum / Ubiquiti" /></div>
+          <div><label>Serial No</label><input name="serial_no" placeholder="SN-..." /></div>
+          <div><label>Purchasing Date</label><input type="date" name="purchasing_date" /></div>
+          <div><label>Warranty Till</label><input type="date" name="warranty_till_date" /></div>
+          <div><label>Purchasing Shop</label><input name="purchasing_shop" placeholder="Amazon / Official" /></div>
+          <div><label>In Use</label><select name="in_use"><option value="true">Yes</option><option value="false">No</option></select></div>
+          <div><label>Remarks</label><input name="remarks" placeholder="Notes" /></div>
+        </div>
+        <div style="margin-top: 14px; display:flex; align-items:center; gap:12px;">
+          <button type="submit" class="btn-primary">+ Add Equipment</button>
+          <span class="msg" id="formMsg"></span>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="toolbar">
+        <input id="search" placeholder="Filter by name, brand, category, serial..." oninput="render()" />
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Category</th>
+              <th>Brand / Serial</th>
+              <th>In Use</th>
+              <th>Warranty</th>
+              <th>Shop / Remarks</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let items = [];
+    async function load() {
+      const res = await fetch('/api/equipment');
+      items = await res.json();
+      render();
+    }
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+    function render() {
+      const q = document.getElementById('search').value.trim().toLowerCase();
+      const filtered = items.filter(x =>
+        [x.name, x.category, x.brand, x.serial_no, x.purchasing_shop, x.remarks]
+          .some(v => (v || '').toLowerCase().includes(q))
+      );
+      document.getElementById('summary').textContent = `${items.length} item(s) total`;
+      const tbody = document.getElementById('rows');
+      if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="empty">No equipment found.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = filtered.map(x => {
+        const wText = x.warranty_till_date
+          ? `${esc(x.warranty_till_date)} (${x.days_left ?? '?'}d)`
+          : 'N/A';
+        return `<tr>
+          <td><strong>${esc(x.name)}</strong></td>
+          <td>${esc(x.category)}</td>
+          <td>${esc(x.brand || '-')}<br><span class="sub">${esc(x.serial_no || '')}</span></td>
+          <td>${x.in_use ? 'Yes' : 'No'}</td>
+          <td><span class="badge b-${esc(x.warranty_status)}">${esc(x.warranty_status)}</span><br><span class="sub">${wText}</span></td>
+          <td>${esc(x.purchasing_shop || '-')}<br><span class="sub">${esc(x.remarks || '')}</span></td>
+          <td><button class="btn-danger" onclick="delItem(${x.id})">Delete</button></td>
+        </tr>`;
+      }).join('');
+    }
+    document.getElementById('addForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('formMsg');
+      msg.textContent = '';
+      const fd = new FormData(e.target);
+      const body = {
+        name: fd.get('name').trim(),
+        category: fd.get('category').trim(),
+        brand: fd.get('brand').trim() || null,
+        serial_no: fd.get('serial_no').trim() || null,
+        purchasing_date: fd.get('purchasing_date') || null,
+        warranty_till_date: fd.get('warranty_till_date') || null,
+        purchasing_shop: fd.get('purchasing_shop').trim() || null,
+        in_use: fd.get('in_use') === 'true',
+        remarks: fd.get('remarks').trim() || null,
+      };
+      const res = await fetch('/api/equipment', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        msg.textContent = await res.text();
+        return;
+      }
+      e.target.reset();
+      await load();
+    });
+    async function delItem(id) {
+      if (!confirm('Delete this item?')) return;
+      await fetch(`/api/equipment/${id}`, { method: 'DELETE' });
+      await load();
+    }
+    load();
+  </script>
+</body>
+</html>
