@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: ohaklab-inventory
+  namespace: ohaklab-inventory
+  annotations:
+    metallb.universe.tf/loadBalancerIPs: 10.10.20.158
+spec:
+  type: LoadBalancer
+  selector:
+    app: ohaklab-inventory
+  ports:
+    - name: http
+      port: 80
+      targetPort: 3000
